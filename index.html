@@ -119,7 +119,7 @@ function go(n){moveIndex=Math.max(0,Math.min(moves.length,n));renderBoard();rend
 
 let reviewTasks=[],reviewTaskIndex=0,reviewCurrent=null,reviewRows=[];
 function engineScore(line){
-  const cp=line.match(/\\bscore cp (-?\\d+)/),mate=line.match(/\\bscore mate (-?\\d+)/);
+  const cp=line.match(/\bscore cp (-?\d+)/),mate=line.match(/\bscore mate (-?\d+)/);
   if(cp)return {value:Number(cp[1]),mate:null};
   if(mate)return {value:Number(mate[1])>0?10000:-10000,mate:Number(mate[1])};
   return null;
@@ -130,7 +130,7 @@ function uciToSan(fen,uci){
 }
 function pvToSan(fen,pv){
   if(!pv)return '';
-  try{const c=new Chess(fen);return pv.trim().split(/\\s+/).slice(0,8).map(u=>{const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});return m?.san||''}).filter(Boolean).join(' ')}catch{return ''}
+  try{const c=new Chess(fen);return pv.trim().split(/\s+/).slice(0,8).map(u=>{const m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});return m?.san||''}).filter(Boolean).join(' ')}catch{return ''}
 }
 function engineMessage(data){
   const line=String(data||'').trim();
@@ -139,14 +139,14 @@ function engineMessage(data){
   if(line==='readyok'){clearTimeout(engineStartupTimer);engineReady=true;if(engineBusy)runEnginePosition();return}
   if(line.startsWith('info ')){
     if(!engineBusy||!reviewCurrent)return;
-    const d=line.match(/\\bdepth (\\d+)/),sc=engineScore(line),pv=line.match(/\\bpv (.+)$/);
+    const d=line.match(/\bdepth (\d+)/),sc=engineScore(line),pv=line.match(/\bpv (.+)$/);
     if(sc&&(!reviewCurrent.depth||Number(d?.[1]||0)>=reviewCurrent.depth)){reviewCurrent.scoreWhite=(reviewCurrent.fen.split(' ')[1]==='w'?sc.value:-sc.value);reviewCurrent.mate=sc.mate;reviewCurrent.depth=Number(d?.[1]||0);reviewCurrent.pv=pv?.[1]||''}
     return;
   }
   if(line.startsWith('bestmove ')){
     if(!engineBusy||!reviewCurrent)return;
     if(engineCancelled){finishEngine('Анализ остановлен.');return}
-    reviewCurrent.best=line.split(/\\s+/)[1]||'—';
+    reviewCurrent.best=line.split(/\s+/)[1]||'—';
     const task=reviewTasks[reviewTaskIndex];
     if(task.stage==='before'){
       task.before=reviewCurrent;
