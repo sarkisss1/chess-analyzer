@@ -8,6 +8,32 @@ export default {
       return json({ ok: true, service: "Chess Analyzer Telegram Bot", status: "online", version: "keyboard-fix-2" });
     }
 
+    if (url.pathname === "/chess" || url.pathname.startsWith("/chess/")) {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: chessCorsHeaders() });
+      }
+      if (request.method !== "GET") return chessJson({ error: "Method not allowed" }, 405);
+      const apiPath = url.pathname.replace(/^\\/chess\\/?/, "");
+      if (!apiPath.startsWith("player/") || apiPath.includes("..")) {
+        return chessJson({ error: "Invalid Chess.com API path" }, 400);
+      }
+      const upstream = await fetch("https://api.chess.com/pub/" + apiPath, {
+        headers: {
+          "Accept": "application/json",
+          "User-Agent": "ChessAnalyzer/1.0 (https://github.com/sarkisss1/chess-analyzer; contact: sarkisss1)"
+        }
+      });
+      const body = await upstream.text();
+      return new Response(body, {
+        status: upstream.status,
+        headers: {
+          ...chessCorsHeaders(),
+          "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+          "cache-control": "public, max-age=300"
+        }
+      });
+    }
+
     if (request.method === "GET" && url.pathname === "/setup") {
       const diagnostics = {
         botTokenPresent: Boolean(env.BOT_TOKEN),
@@ -129,5 +155,20 @@ function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: { "content-type": "application/json; charset=utf-8" }
+  });
+}
+
+function chessCorsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "https://chess-analyzer-7wb.pages.dev",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Accept, Content-Type",
+    "Vary": "Origin"
+  };
+}
+function chessJson(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...chessCorsHeaders(), "content-type": "application/json; charset=utf-8" }
   });
 }
