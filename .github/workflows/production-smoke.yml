@@ -114,9 +114,9 @@ jobs:
             const countText = await page.locator('#gameCount').textContent();
             console.log('BROWSER_GAME_COUNT', countText);
             if (!/[1-9]/.test(countText || '')) throw new Error('No Chess.com games were loaded for sark1s67');
-            const wasmResponse = await page.evaluate(async () => await fetch('/engine/stockfish-19-lite-single.wasm'));
-            console.log('ENGINE_WASM_MIME', wasmResponse.headers.get('content-type'));
-            if (!wasmResponse.ok || !(wasmResponse.headers.get('content-type') || '').includes('application/wasm')) throw new Error('Stockfish WASM is not served with application/wasm MIME type');
+            const wasmCheck = await page.evaluate(async () => { const r = await fetch('/engine/stockfish-19-lite-single.wasm'); return { ok: r.ok, status: r.status, mime: r.headers.get('content-type') }; });
+            console.log('ENGINE_WASM_MIME', wasmCheck.mime, wasmCheck.status);
+            if (!wasmCheck.ok || !(wasmCheck.mime || '').includes('application/wasm')) throw new Error('Stockfish WASM is not served with application/wasm MIME type');
 
             const engineProbe = await page.evaluate(async () => new Promise(resolve => {
               const worker = new Worker('/engine/stockfish-19-lite-single.js');
