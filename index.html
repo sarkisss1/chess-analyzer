@@ -50,7 +50,56 @@ function opponent(g){return (g.white.username||'').toLowerCase()===username.toLo
 function renderGames(){let list=filteredGames;$('gameCount').textContent=list.length+' партий';if(!list.length){$('gameList').innerHTML='<div class="empty">В этом режиме партии не найдены.</div>';return}$('gameList').innerHTML=list.map((g,i)=>{let [res,cls]=outcome(g);let side=(g.white.username||'').toLowerCase()===username.toLowerCase()?'Белыми':'Чёрными';return '<div class="game '+(currentGame===g?'selected':'')+'" data-index="'+i+'"><div class="game-top"><span>vs '+escapeHtml(opponent(g)||'Unknown')+'</span><span class="result '+cls+'">'+res+'</span></div><div class="game-bottom"><span>'+safeDate(g.end_time)+' · '+(g.time_class||'шахматы')+'</span><span>'+side+'</span></div></div>'}).join('');document.querySelectorAll('.game').forEach(el=>el.addEventListener('click',()=>selectGame(list[Number(el.dataset.index)])))}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function applyFilter(){filteredGames=filter==='all'?allGames:allGames.filter(g=>gameType(g)===filter);renderGames()}
-async function searchPlayer(){let u=$('username').value.trim().replace(/^@/,'');if(!u){notice('Введи никнейм Chess.com.',true);return}username=u;$('searchBtn').disabled=true;$('searchBtn').textContent='Ищем…';clearNotice();$('gameList').innerHTML='<div class="empty">Загружаем профиль и партии…</div>';try{let [pr,stats,ar]=await Promise.all([fetch('https://api.chess.com/pub/player/'+encodeURIComponent(u)),fetch('https://api.chess.com/pub/player/'+encodeURIComponent(u)+'/stats'),fetch('https://api.chess.com/pub/player/'+encodeURIComponent(u)+'/games/archives')]);if(!pr.ok)throw new Error(pr.status===404?'Игрок с таким ником не найден. Проверь написание.':'Chess.com не смог отдать профиль. Попробуй позже.');let p=await pr.json();let st=stats.ok?await stats.json():{};let a=ar.ok?await ar.json():{archives:[]};$('profile').classList.add('show');$('avatar').src=p.avatar||'';$('avatar').style.display=p.avatar?'block':'none';$('playerName').textContent=p.username||u;$('playerMeta').textContent=(p.title?p.title+' · ':'')+'Chess.com'+(p.country?' · страна указана в профиле':'');let rs=[['Blitz',st.chess_blitz?.last?.rating],['Rapid',st.chess_rapid?.last?.rating],['Bullet',st.chess_bullet?.last?.rating]];$('ratings').innerHTML=rs.filter(x=>x[1]).map(x=>'<span class="rating">'+x[0]+' <b>'+x[1]+'</b></span>').join('');let archives=(a.archives||[]).slice(-3).reverse();allGames=[];for(const url of archives){let r=await fetch(url);if(r.ok){let d=await r.json();allGames.push(...(d.games||[]))}}allGames.sort((x,y)=>y.end_time-x.end_time);allGames=allGames.slice(0,60);currentGame=null;$('analysisEmpty').style.display='grid';$('gameView').classList.remove('show');filter='all';document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));applyFilter();if(!allGames.length)notice('Профиль найден, но опубликованные партии в доступных архивах не обнаружены.');else notice('Игрок найден. Загружено '+allGames.length+' последних партий. Выбери партию слева.')}catch(e){notice(e.message||'Не удалось загрузить данные. Попробуй ещё раз.',true);$('gameList').innerHTML='<div class="empty">Не удалось загрузить партии.</div>'}finally{$('searchBtn').disabled=false;$('searchBtn').textContent='Найти игрока ↗'}}
+const CHESS_PROXY='https://chess-analyzer-bot.tixclassic.workers.dev/chess/';
+async function chessApi(pathOrUrl){
+  let path=pathOrUrl;
+  if(/^https?:\\/\\//i.test(pathOrUrl)){
+    const parsed=new URL(pathOrUrl);
+    if(parsed.hostname!=='api.chess.com')throw new Error('Получен неизвестный адрес архива Chess.com.');
+    path=parsed.pathname.replace(/^\\/pub\\//,'');
+  }
+  path=String(path).replace(/^\\/+/, '');
+  const response=await fetch(CHESS_PROXY+path,{headers:{Accept:'application/json'}});
+  if(!response.ok){
+    const reason=response.status===404?'Данные не найдены (404). Проверь написание ника.':response.status===403?'Chess.com отклонил запрос (403). Попробуй позже.':response.status===429?'Chess.com временно ограничил запросы (429). Подожди минуту.':'Ошибка Chess.com API: HTTP '+response.status+'.';
+    throw new Error(reason);
+  }
+  return response.json();
+}
+async function searchPlayer(){
+  let u=$('username').value.trim().replace(/^@/,'').toLowerCase();
+  if(!u){notice('Введи никнейм Chess.com.',true);return}
+  username=u;$('searchBtn').disabled=true;$('searchBtn').textContent='Ищем…';clearNotice();
+  $('gameList').innerHTML='<div class="empty">Загружаем профиль и партии…</div>';
+  $('profile').classList.remove('show');
+  try{
+    // Chess.com asks API clients to send an identifying User-Agent. The Worker proxy supplies it.
+    // Requests are deliberately sequential to avoid PubAPI parallel-request throttling.
+    const p=await chessApi('player/'+encodeURIComponent(u));
+    let st={};try{st=await chessApi('player/'+encodeURIComponent(u)+'/stats')}catch(e){console.warn('Chess.com stats unavailable:',e.message)}
+    let a={archives:[]};try{a=await chessApi('player/'+encodeURIComponent(u)+'/games/archives')}catch(e){console.warn('Chess.com archives unavailable:',e.message)}
+    $('profile').classList.add('show');
+    $('avatar').src=p.avatar||'';$('avatar').style.display=p.avatar?'block':'none';
+    $('playerName').textContent=p.username||u;
+    $('playerMeta').textContent=(p.title?p.title+' · ':'')+'Chess.com'+(p.country?' · страна указана в профиле':'');
+    let rs=[['Blitz',st.chess_blitz?.last?.rating],['Rapid',st.chess_rapid?.last?.rating],['Bullet',st.chess_bullet?.last?.rating]];
+    $('ratings').innerHTML=rs.filter(x=>x[1]).map(x=>'<span class="rating">'+x[0]+' <b>'+x[1]+'</b></span>').join('');
+    let archives=(a.archives||[]).slice(-3).reverse();allGames=[];
+    for(const archiveUrl of archives){
+      try{const d=await chessApi(archiveUrl);allGames.push(...(d.games||[]))}
+      catch(e){console.warn('Chess.com archive skipped:',archiveUrl,e.message)}
+    }
+    allGames.sort((x,y)=>y.end_time-x.end_time);allGames=allGames.slice(0,60);
+    currentGame=null;$('analysisEmpty').style.display='grid';$('gameView').classList.remove('show');
+    filter='all';document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
+    applyFilter();
+    if(!allGames.length)notice('Профиль найден ('+(p.username||u)+'), но в трёх последних архивах нет опубликованных партий.');
+    else notice('Игрок найден. Загружено '+allGames.length+' последних партий. Выбери партию слева.');
+  }catch(e){
+    notice(e.message||'Не удалось загрузить данные Chess.com.',true);
+    $('gameList').innerHTML='<div class="empty">Не удалось загрузить профиль. '+escapeHtml(e.message||'')+'</div>';
+  }finally{$('searchBtn').disabled=false;$('searchBtn').textContent='Найти игрока ↗'}
+}
 function selectGame(g){currentGame=g;try{chess=new Chess();chess.loadPgn(g.pgn);moves=chess.history({verbose:true});chess.reset();positions=[chess.fen()];for(const m of moves){chess.move(m);positions.push(chess.fen())}moveIndex=0;engineBusy=false;engineCancelled=false;engineResults=[];$('enginePanel').hidden=true;$('analyzeBtn').disabled=false;$('analyzeBtn').textContent='✦ Анализировать всю партию';let white=g.white.username,black=g.black.username;$('matchTitle').textContent=white+' vs '+black;$('matchMeta').textContent=safeDate(g.end_time)+' · '+(g.time_class||'')+' · '+(g.time_control||'');let [res]=outcome(g);$('matchResult').textContent=res;$('selectedLabel').textContent='Партия выбрана';$('analysisEmpty').style.display='none';$('gameView').classList.add('show');renderBoard();renderMoveList();renderGames()}catch(e){notice('Не удалось разобрать PGN этой партии.',true)}}
 function renderBoard(){let temp=new Chess(positions[moveIndex]);let b=temp.board();let last=moves[moveIndex-1];let lastSquares=last?[last.from,last.to]:[];let html='';for(let r=0;r<8;r++)for(let c=0;c<8;c++){let sq=String.fromCharCode(97+c)+(8-r),p=b[r][c],key=p?(p.color+p.type):'';html+='<div class="sq '+((r+c)%2?'dark':'light')+' '+(lastSquares.includes(sq)?'last':'')+'">'+(p?'<span class="piece '+(p.color==='w'?'white':'black')+'">'+glyph[key]+'</span>':'')+'</div>'}$('board').innerHTML=html;$('moveCount').textContent=moveIndex===0?'Начальная позиция':Math.ceil(moveIndex/2)+'. '+(moveIndex%2?'Белые':'Чёрные');$('firstBtn').disabled=$('prevBtn').disabled=moveIndex===0;$('lastBtn').disabled=$('nextBtn').disabled=moveIndex===moves.length}
 function renderMoveList(){let html='';for(let i=0;i<moves.length;i+=2){let w=moves[i],bl=moves[i+1];html+='<span>'+(i/2+1)+'.</span> <span class="'+(moveIndex===i+1?'active':'')+'" data-ply="'+(i+1)+'">'+w.san+'</span> '+(bl?'<span class="'+(moveIndex===i+2?'active':'')+'" data-ply="'+(i+2)+'">'+bl.san+'</span> ':'')};$('moves').innerHTML=html||'В партии нет ходов';$('moves').querySelectorAll('[data-ply]').forEach(el=>el.addEventListener('click',()=>{moveIndex=Number(el.dataset.ply);renderBoard();renderMoveList()}))}
