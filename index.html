@@ -50,7 +50,7 @@ function opponent(g){return (g.white.username||'').toLowerCase()===username.toLo
 function renderGames(){let list=filteredGames;$('gameCount').textContent=list.length+' партий';if(!list.length){$('gameList').innerHTML='<div class="empty">В этом режиме партии не найдены.</div>';return}$('gameList').innerHTML=list.map((g,i)=>{let [res,cls]=outcome(g);let side=(g.white.username||'').toLowerCase()===username.toLowerCase()?'Белыми':'Чёрными';return '<div class="game '+(currentGame===g?'selected':'')+'" data-index="'+i+'"><div class="game-top"><span>vs '+escapeHtml(opponent(g)||'Unknown')+'</span><span class="result '+cls+'">'+res+'</span></div><div class="game-bottom"><span>'+safeDate(g.end_time)+' · '+(g.time_class||'шахматы')+'</span><span>'+side+'</span></div></div>'}).join('');document.querySelectorAll('.game').forEach(el=>el.addEventListener('click',()=>selectGame(list[Number(el.dataset.index)])))}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function applyFilter(){filteredGames=filter==='all'?allGames:allGames.filter(g=>gameType(g)===filter);renderGames()}
-const CHESS_PROXY='https://chess-analyzer-bot.tixclassic.workers.dev/chess/';
+const CHESS_PROXY='/chess/';
 async function chessApi(pathOrUrl){
   let path=pathOrUrl;
   if(pathOrUrl.startsWith('https://')||pathOrUrl.startsWith('http://')){
