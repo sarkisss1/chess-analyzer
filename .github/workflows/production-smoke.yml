@@ -127,6 +127,10 @@ jobs:
             const countText = await page.locator('#gameCount').textContent();
             console.log('BROWSER_GAME_COUNT', countText);
             if (!/[1-9]/.test(countText || '')) throw new Error('No Chess.com games were loaded for sark1s67');
+            const workerSource = await page.evaluate(async () => await (await fetch('./stockfish-worker.js')).text());
+            console.log('DEPLOYED_WORKER_USES_UNPKG', workerSource.includes('unpkg.com/stockfish@19.0.1'));
+            if (!workerSource.includes('unpkg.com/stockfish@19.0.1')) throw new Error('Production still serves an old Stockfish worker');
+
             const engineProbe = await page.evaluate(async () => new Promise(resolve => {
               const worker = new Worker('./stockfish-worker.js');
               const messages = [];
