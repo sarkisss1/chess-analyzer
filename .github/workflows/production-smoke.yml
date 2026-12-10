@@ -158,6 +158,18 @@ jobs:
             console.log('BROWSER_ENGINE_FIRST_POSITION_PROGRESS', progress);
             await page.locator('#stopAnalysis').click();
             await page.waitForFunction(() => document.querySelector('#engineSummary')?.textContent.includes('Анализ остановлен'), null, { timeout: 30000 });
+            const pgn = '[Event "Smoke Test"]\n[White "Smoke White"]\n[Black "Smoke Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *';
+            await page.locator('#pgnFile').setInputFiles({ name: 'smoke-test.pgn', mimeType: 'text/plain', buffer: Buffer.from(pgn) });
+            await page.waitForFunction(() => document.querySelector('#matchTitle')?.textContent.includes('Smoke White'), null, { timeout: 15000 });
+            if (!(await page.locator('#moves').textContent()).includes('e4')) throw new Error('PGN import did not render the imported move list');
+            if (!(await page.locator('#statsContent .stats-grid').count())) throw new Error('Player statistics dashboard did not render');
+            console.log('BROWSER_PGN_IMPORT_PASSED');
+            const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+            await mobile.goto(process.env.PAGES_URL || 'https://chess-analyzer-7wb.pages.dev', { waitUntil: 'domcontentloaded', timeout: 90000 });
+            const mobileNavVisible = await mobile.locator('.mobile-nav').isVisible();
+            console.log('MOBILE_NAV_VISIBLE', mobileNavVisible);
+            if (!mobileNavVisible) throw new Error('Mobile bottom navigation is not visible');
+            await mobile.close();
             if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
             console.log('BROWSER_SMOKE_TEST_PASSED');
           } finally {
