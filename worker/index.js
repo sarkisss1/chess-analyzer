@@ -5,7 +5,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, service: "Chess Analyzer Telegram Bot", status: "online" });
+      return json({ ok: true, service: "Chess Analyzer Telegram Bot", status: "online", version: "keyboard-fix-2" });
     }
 
     if (request.method === "GET" && url.pathname === "/setup") {
@@ -100,7 +100,16 @@ async function handleUpdate(update, env) {
 
 async function sendMessage(env, chatId, text, inlineKeyboard) {
   const body = { chat_id: chatId, text, parse_mode: "HTML" };
-  if (inlineKeyboard) body.reply_markup = { inline_keyboard: inlineKeyboard };
+
+  // Accept either a raw Telegram keyboard array or a wrapped reply_markup object.
+  const keyboard = Array.isArray(inlineKeyboard)
+    ? inlineKeyboard
+    : Array.isArray(inlineKeyboard?.inline_keyboard)
+      ? inlineKeyboard.inline_keyboard
+      : null;
+
+  if (keyboard) body.reply_markup = { inline_keyboard: keyboard };
+
   const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "content-type": "application/json" },
