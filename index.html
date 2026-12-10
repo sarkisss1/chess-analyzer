@@ -248,7 +248,7 @@ $('stopAnalysis').addEventListener('click',()=>{if(engineBusy&&engine){engineCan
 
 $('searchBtn').addEventListener('click',searchPlayer);$('username').addEventListener('keydown',e=>{if(e.key==='Enter')searchPlayer()});document.querySelectorAll('.filter').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;document.querySelectorAll('.filter').forEach(x=>x.classList.toggle('active',x===b));applyFilter()}));$('firstBtn').addEventListener('click',()=>go(0));$('prevBtn').addEventListener('click',()=>go(moveIndex-1));$('nextBtn').addEventListener('click',()=>go(moveIndex+1));$('lastBtn').addEventListener('click',()=>go(moves.length));
 if(window.Telegram?.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand();document.body.style.paddingBottom='env(safe-area-inset-bottom)';Telegram.WebApp.setHeaderColor?.('#090a12');Telegram.WebApp.setBackgroundColor?.('#090a12')}
-searchPlayer();
+if(window.Telegram?.WebApp)searchPlayer();
 </script>
 </body>
 </html>
