@@ -31,12 +31,36 @@ export default {
       return json({ ok: response.ok && result.ok, telegram: result });
     }
 
+    if (request.method === "GET" && url.pathname === "/webhook-status") {
+      if (!env.SETUP_SECRET || url.searchParams.get("key") !== env.SETUP_SECRET) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/getWebhookInfo`);
+      const result = await response.json();
+      if (!result.ok) return json({ ok: false, telegram: result }, 502);
+      const info = result.result || {};
+      return json({
+        ok: true,
+        hasWebhook: Boolean(info.url),
+        pendingUpdateCount: info.pending_update_count ?? null,
+        lastErrorDate: info.last_error_date ?? null,
+        lastErrorMessage: info.last_error_message ?? null,
+        lastSynchronizationErrorDate: info.last_synchronization_error_date ?? null
+      });
+    }
+
     if (request.method === "POST" && url.pathname === "/telegram") {
       const expected = env.WEBHOOK_SECRET || env.SETUP_SECRET;
       if (expected && request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== expected) {
+        console.error("Webhook rejected: secret header mismatch");
         return new Response("Forbidden", { status: 403 });
       }
       const update = await request.json();
+      console.log("Telegram update received", {
+        updateId: update.update_id,
+        hasMessage: Boolean(update.message),
+        messageText: update.message?.text || null
+      });
       await handleUpdate(update, env);
       return new Response("OK");
     }
@@ -88,7 +112,8 @@ async function sendMessage(env, chatId, text, inlineKeyboard) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body)
   });
-  if (!response.ok) console.error("Telegram sendMessage failed:", await response.text());
+  const result = await response.text();
+  if (!response.ok) console.error("Telegram sendMessage failed:", response.status, result);
 }
 
 function escapeHtml(value) {
