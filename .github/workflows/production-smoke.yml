@@ -54,7 +54,7 @@ jobs:
           if (!health || health.version !== 'chess-proxy-v3') throw new Error('Worker did not reach chess-proxy-v3; latest health=' + JSON.stringify(health));
           console.log('WORKER_HEALTH', JSON.stringify(health));
 
-          const profileResponse = await get(process.env.WORKER_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME));
+          const profileResponse = await fetch(process.env.WORKER_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME), { headers: { 'User-Agent': 'ChessAnalyzer-SmokeTest/1.0', 'Accept': 'application/json' } });
           const profileText = await profileResponse.text();
           console.log('CHESS_PROFILE_HTTP', profileResponse.status);
           console.log('CHESS_UPSTREAM_HTTP', profileResponse.headers.get('x-chess-upstream-status'));
