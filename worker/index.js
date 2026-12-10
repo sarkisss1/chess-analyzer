@@ -9,8 +9,13 @@ export default {
     }
 
     if (request.method === "GET" && url.pathname === "/setup") {
-      if (!env.BOT_TOKEN || !env.SETUP_SECRET || url.searchParams.get("key") !== env.SETUP_SECRET) {
-        return json({ ok: false, error: "Unauthorized or missing secrets" }, 401);
+      const diagnostics = {
+        botTokenPresent: Boolean(env.BOT_TOKEN),
+        setupSecretPresent: Boolean(env.SETUP_SECRET),
+        keyMatches: Boolean(env.SETUP_SECRET) && url.searchParams.get("key") === env.SETUP_SECRET
+      };
+      if (!diagnostics.botTokenPresent || !diagnostics.setupSecretPresent || !diagnostics.keyMatches) {
+        return json({ ok: false, error: "Setup authorization check failed", diagnostics }, 401);
       }
       const webhookUrl = url.origin + "/telegram";
       const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/setWebhook`, {
