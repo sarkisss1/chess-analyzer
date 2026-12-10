@@ -83,13 +83,25 @@ jobs:
 
           for (const asset of [
             process.env.PAGES_URL + '/stockfish-worker.js',
-            'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm',
-            'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.js',
-            'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm'
+            'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm'
           ]) {
             const r = await get(asset, 3);
             console.log('ASSET', r.status, asset);
             if (!r.ok) throw new Error('Required frontend asset unavailable: ' + asset);
           }
+
+          let engineBase = null;
+          for (const base of [
+            'https://unpkg.com/stockfish@19.0.1/bin/',
+            'https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/',
+            'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/'
+          ]) {
+            const js = await fetch(base + 'stockfish-19-lite-single.js', { headers: { 'User-Agent': 'ChessAnalyzer-SmokeTest/1.0' } });
+            const wasm = await fetch(base + 'stockfish-19-lite-single.wasm', { headers: { 'User-Agent': 'ChessAnalyzer-SmokeTest/1.0' } });
+            console.log('STOCKFISH_CDN', base, 'JS', js.status, 'WASM', wasm.status);
+            if (js.ok && wasm.ok) { engineBase = base; break; }
+          }
+          if (!engineBase) throw new Error('No tested CDN serves both Stockfish engine files');
+          console.log('STOCKFISH_CDN_OK', engineBase);
           console.log('ALL_SMOKE_CHECKS_PASSED');
           NODE
