@@ -13,10 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Check production Pages and Worker
+      - name: Check production app, Chess.com profile and engine assets
         env:
           PAGES_URL: https://chess-analyzer-7wb.pages.dev
-          WORKER_URL: https://chess-analyzer-bot.tixclassic.workers.dev
           CHESS_USERNAME: sark1s67
         run: |
           node --input-type=module <<'NODE'
@@ -33,28 +32,15 @@ jobs:
             }
             throw last || new Error(`Could not reach ${url}`);
           }
+
           const pages = await get(process.env.PAGES_URL);
           console.log('PAGES_STATUS', pages.status);
           if (!pages.ok) throw new Error('Pages deployment is not healthy');
           const html = await pages.text();
-          if (!html.includes('CHESS ANALYZER') || !html.includes('chess-proxy')) {
-            // The UI can deploy independently; check its current source markers without treating a cache lag as a hard failure.
-            console.log('PAGES_HTML_LENGTH', html.length);
-          } else console.log('PAGES_UI_MARKER_OK');
+          if (!html.includes("const CHESS_PROXY='/chess/'")) throw new Error('Pages is still serving an old frontend build');
+          console.log('PAGES_FRONTEND_PROXY_MARKER_OK');
 
-          let health;
-          for (let i = 0; i < 18; i++) {
-            const r = await get(process.env.WORKER_URL, 1).catch(() => null);
-            if (r?.ok) {
-              health = await r.json();
-              if (health.version === 'chess-proxy-v3') break;
-            }
-            await sleep(5000);
-          }
-          if (!health || health.version !== 'chess-proxy-v3') throw new Error('Worker did not reach chess-proxy-v3; latest health=' + JSON.stringify(health));
-          console.log('WORKER_HEALTH', JSON.stringify(health));
-
-          const profileResponse = await fetch(process.env.WORKER_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME), { headers: { 'User-Agent': 'ChessAnalyzer-SmokeTest/1.0', 'Accept': 'application/json' } });
+          const profileResponse = await get(process.env.PAGES_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME));
           const profileText = await profileResponse.text();
           console.log('CHESS_PROFILE_HTTP', profileResponse.status);
           console.log('CHESS_UPSTREAM_HTTP', profileResponse.headers.get('x-chess-upstream-status'));
@@ -68,7 +54,24 @@ jobs:
             throw new Error('Chess.com returned a different username');
           }
 
+          const statsResponse = await get(process.env.PAGES_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME) + '/stats');
+          console.log('CHESS_STATS_HTTP', statsResponse.status);
+          if (!statsResponse.ok) throw new Error('Chess.com stats endpoint failed');
+
+          const archivesResponse = await get(process.env.PAGES_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME) + '/games/archives');
+          if (!archivesResponse.ok) throw new Error('Chess.com archives endpoint failed');
+          const archives = await archivesResponse.json();
+          console.log('CHESS_ARCHIVES_COUNT', (archives.archives || []).length);
+          if (!Array.isArray(archives.archives)) throw new Error('Chess.com archives response has no archives array');
+          if (archives.archives.length) {
+            const latestArchive = await get(archives.archives.at(-1));
+            if (!latestArchive.ok) throw new Error('Latest Chess.com monthly archive failed');
+            const archiveData = await latestArchive.json();
+            console.log('CHESS_LATEST_ARCHIVE_GAMES', (archiveData.games || []).length);
+          }
+
           for (const asset of [
+            process.env.PAGES_URL + '/stockfish-worker.js',
             'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm',
             'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.js',
             'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm'
