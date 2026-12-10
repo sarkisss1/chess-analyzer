@@ -53,12 +53,12 @@ function applyFilter(){filteredGames=filter==='all'?allGames:allGames.filter(g=>
 const CHESS_PROXY='https://chess-analyzer-bot.tixclassic.workers.dev/chess/';
 async function chessApi(pathOrUrl){
   let path=pathOrUrl;
-  if(/^https?:\\/\\//i.test(pathOrUrl)){
+  if(pathOrUrl.startsWith('https://')||pathOrUrl.startsWith('http://')){
     const parsed=new URL(pathOrUrl);
     if(parsed.hostname!=='api.chess.com')throw new Error('Получен неизвестный адрес архива Chess.com.');
-    path=parsed.pathname.replace(/^\\/pub\\//,'');
+    path=parsed.pathname.startsWith('/pub/')?parsed.pathname.slice(5):parsed.pathname;
   }
-  path=String(path).replace(/^\\/+/, '');
+  path=String(path);while(path.startsWith('/'))path=path.slice(1);
   const response=await fetch(CHESS_PROXY+path,{headers:{Accept:'application/json'}});
   if(!response.ok){
     const reason=response.status===404?'Данные не найдены (404). Проверь написание ника.':response.status===403?'Chess.com отклонил запрос (403). Попробуй позже.':response.status===429?'Chess.com временно ограничил запросы (429). Подожди минуту.':'Ошибка Chess.com API: HTTP '+response.status+'.';
