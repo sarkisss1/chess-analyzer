@@ -1,4 +1,4 @@
-const APP_URL = "https://7f2e0d69.chess-analyzer-7wb.pages.dev";
+const APP_URL = "https://chess-analyzer-7wb.pages.dev";
 
 export default {
   async fetch(request, env) {
@@ -95,9 +95,7 @@ async function handleUpdate(update, env) {
     return;
   }
 
-  await sendMessage(env, chatId, "Чтобы открыть анализатор, используй /app или кнопку ниже.", {
-    inline_keyboard: [[{ text: "♟️ Открыть Chess Analyzer", web_app: { url: APP_URL } }]]
-  });
+  await sendMessage(env, chatId, "Чтобы открыть анализатор, используй /app или кнопку ниже.", [[{ text: "♟️ Открыть Chess Analyzer", web_app: { url: APP_URL } }]]);
 }
 
 async function sendMessage(env, chatId, text, inlineKeyboard) {
