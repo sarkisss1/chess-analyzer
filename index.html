@@ -135,8 +135,14 @@ function pvToSan(fen,pv){
 function engineMessage(data){
   const line=String(data||'').trim();
   if(line.startsWith('error ')){finishEngine(line.slice(6),true);return}
-  if(line==='uciok'){clearTimeout(engineStartupTimer);engine.postMessage('ucinewgame');engine.postMessage('isready');engineStartupTimer=setTimeout(()=>finishEngine('Stockfish не ответил на проверку готовности за 30 секунд.',true),30000);return}
-  if(line==='readyok'){clearTimeout(engineStartupTimer);engineReady=true;if(engineBusy)runEnginePosition();return}
+  if(line==='uciok'){
+    clearTimeout(engineStartupTimer);
+    engine.postMessage('ucinewgame');
+    engineReady=true;
+    if(engineBusy)runEnginePosition();
+    return;
+  }
+  if(line==='readyok'){engineReady=true;return}
   if(line.startsWith('info ')){
     if(!engineBusy||!reviewCurrent)return;
     const d=line.match(/\bdepth (\d+)/),sc=engineScore(line),pv=line.match(/\bpv (.+)$/);
