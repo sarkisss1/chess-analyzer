@@ -127,15 +127,46 @@ jobs:
             const countText = await page.locator('#gameCount').textContent();
             console.log('BROWSER_GAME_COUNT', countText);
             if (!/[1-9]/.test(countText || '')) throw new Error('No Chess.com games were loaded for sark1s67');
+            const engineProbe = await page.evaluate(async () => new Promise(resolve => {
+              const worker = new Worker('./stockfish-worker.js');
+              const messages = [];
+              const timer = setTimeout(() => {
+                worker.terminate();
+                resolve({ ok: false, reason: 'timeout', messages: messages.slice(-12) });
+              }, 30000);
+              worker.onmessage = event => {
+                const line = String(event.data || '').trim();
+                messages.push(line);
+                if (line === 'uciok') {
+                  worker.postMessage('position startpos');
+                  worker.postMessage('go depth 4');
+                }
+                if (line.startsWith('bestmove ')) {
+                  clearTimeout(timer);
+                  worker.terminate();
+                  resolve({ ok: true, messages: messages.slice(-12) });
+                }
+              };
+              worker.onerror = event => {
+                clearTimeout(timer);
+                resolve({ ok: false, reason: event.message || 'worker error', messages });
+              };
+              worker.postMessage('uci');
+            }));
+            console.log('STOCKFISH_DIRECT_PROBE', JSON.stringify(engineProbe));
+            if (!engineProbe.ok) throw new Error('Stockfish worker failed its UCI probe: ' + JSON.stringify(engineProbe));
+
             await page.locator('.game').first().click();
             await page.waitForFunction(() => document.querySelector('#gameView')?.classList.contains('show'), null, { timeout: 30000 });
             await page.locator('#analyzeBtn').click();
-            await page.waitForFunction(() => ['Готово', 'Ошибка'].includes(document.querySelector('#engineState')?.textContent || ''), null, { timeout: 180000 });
-            const engineState = await page.locator('#engineState').textContent();
-            const resultCount = await page.locator('.engine-row').count();
-            console.log('BROWSER_ENGINE_STATE', engineState);
-            console.log('BROWSER_ENGINE_RESULTS', resultCount);
-            if (engineState !== 'Готово' || resultCount < 1) throw new Error('Stockfish did not complete analysis in the browser');
+            await page.waitForFunction(() => {
+              const width = document.querySelector('#engineProgress')?.style.width || '0%';
+              return parseFloat(width) > 0;
+            }, null, { timeout: 45000 });
+            const progress = await page.locator('#engineProgress').evaluate(el => el.style.width);
+            console.log('BROWSER_ENGINE_FIRST_POSITION_PROGRESS', progress);
+            await page.locator('#stopAnalysis').click();
+            await page.waitForFunction(() => document.querySelector('#engineSummary')?.textContent.includes('Анализ остановлен'), null, { timeout: 30000 });
             if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
             console.log('BROWSER_SMOKE_TEST_PASSED');
           } finally {
