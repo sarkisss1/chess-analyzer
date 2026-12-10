@@ -4,11 +4,11 @@ Telegram Mini App for reviewing public Chess.com games.
 
 ## Features
 
-- Search public Chess.com profiles through a Cloudflare Worker proxy.
+- Search public Chess.com profiles through a same-origin Cloudflare Pages Function.
 - Load up to 100 recent games from the latest six monthly archives.
 - Show public Blitz, Rapid and Bullet ratings.
 - Filter games by time control.
-- Replay PGN games on an interactive board.
+- Replay PGN games on the interactive board.
 - Analyze every position locally in the browser with Stockfish 19 Lite (single-threaded WASM).
 - Responsive layout for desktop, mobile and Telegram Mini Apps.
 
@@ -18,15 +18,17 @@ Telegram Mini App for reviewing public Chess.com games.
 - Repository: `sarkisss1/chess-analyzer`
 - Production branch: `main`
 - Build command: leave empty
-- Build output directory: `/` (repository root)
+- Build output directory: repository root
+- API proxy: `functions/chess/[[path]].js`
 
-### Cloudflare Worker
+Cloudflare Pages Functions handles requests at `/chess/player/...` on the same origin as the app. This avoids browser CORS issues and does not depend on the separate Telegram bot Worker hostname.
+
+### Telegram bot Worker
 - Worker source: `worker/index.js`
 - Wrangler config: `worker/wrangler.toml`
 - Worker name: `chess-analyzer-bot`
-- The Worker serves the Telegram webhook and proxies public Chess.com API requests at `/chess/player/...`.
 
-The Pages app calls the Worker proxy; it does not call Chess.com directly from the browser. The proxy supplies the identifying User-Agent required by Chess.com's public API.
+The bot Worker handles Telegram webhook updates and opens the Pages app. The frontend no longer relies on the Worker for Chess.com data.
 
 ## Privacy and safety
 
@@ -40,4 +42,4 @@ Stockfish 19 Lite single-threaded is loaded from the official `stockfish@19.0.1`
 
 ## Smoke checks
 
-GitHub Actions checks the deployed Pages site, Worker version, the Chess.com lookup for the configured smoke-test username, and the Stockfish CDN assets after each push to `main`.
+GitHub Actions checks the deployed Pages site, same-origin Chess.com profile and archive endpoints for `sark1s67`, and the Stockfish CDN assets after each push to `main`.
