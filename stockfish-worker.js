@@ -1,11 +1,18 @@
-// Stockfish 19 Lite single-threaded engine. Runs locally in the user's browser.
-// Use unpkg first; keep the engine JS and its matching WASM on the same CDN.
-const ENGINE_BASE = "https://unpkg.com/stockfish@19.0.1/bin/";
-
+// Stockfish 19 Lite, single-threaded WebAssembly engine.
+// The worker is same-origin; the matching WASM is loaded from the same pinned CDN release.
+const STOCKFISH_BASE = "https://unpkg.com/stockfish@19.0.1/bin/";
 self.Module = {
-  locateFile(path) {
-    return ENGINE_BASE + path;
+  locateFile(file) {
+    return new URL(file, STOCKFISH_BASE).href;
+  },
+  onAbort(reason) {
+    self.postMessage("error Stockfish initialization failed: " + String(reason));
   }
 };
-
-importScripts(ENGINE_BASE + "stockfish-19-lite-single.js");
+self.addEventListener("error", (event) => {
+  self.postMessage("error " + (event.message || "Stockfish worker error"));
+});
+self.addEventListener("unhandledrejection", (event) => {
+  self.postMessage("error " + String(event.reason || "Stockfish initialization rejected"));
+});
+importScripts(STOCKFISH_BASE + "stockfish-19-lite-single.js");
