@@ -38,7 +38,8 @@
 <script type="module">
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 const $=id=>document.getElementById(id);
-let allGames=[],filteredGames=[],currentGame=null,chess=null,positions=[],moves=[],moveIndex=0,filter='all',username='';\nlet engine=null,engineReady=false,engineBusy=false,engineCancelled=false,engineIndex=0,engineResults=[],engineDepth=10;
+let allGames=[],filteredGames=[],currentGame=null,chess=null,positions=[],moves=[],moveIndex=0,filter='all',username='';
+let engine=null,engineReady=false,engineBusy=false,engineCancelled=false,engineIndex=0,engineResults=[],engineDepth=10;
 const glyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
 function notice(msg,error=false){$('notice').textContent=msg;$('notice').className='notice show'+(error?' error':'')}
 function clearNotice(){$('notice').className='notice'}
