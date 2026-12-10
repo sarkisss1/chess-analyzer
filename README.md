@@ -2,25 +2,42 @@
 
 Telegram Mini App for reviewing public Chess.com games.
 
-## Current prototype
+## Features
 
-- Search a public Chess.com username.
-- Load recent games from public monthly archives.
+- Search public Chess.com profiles through a Cloudflare Worker proxy.
+- Load up to 100 recent games from the latest six monthly archives.
+- Show public Blitz, Rapid and Bullet ratings.
 - Filter games by time control.
-- Select a game and step through its PGN moves on a board.
-- Responsive layout for desktop and mobile, with Telegram Mini App expansion when opened inside Telegram.
+- Replay PGN games on an interactive board.
+- Analyze every position locally in the browser with Stockfish 19 Lite (single-threaded WASM).
+- Responsive layout for desktop, mobile and Telegram Mini Apps.
 
 ## Deployment
 
-This repository is intended for Cloudflare Pages. The app is a static site served from the repository root:
-
+### Cloudflare Pages
+- Repository: `sarkisss1/chess-analyzer`
+- Production branch: `main`
 - Build command: leave empty
-- Build output directory: `/` (root)
+- Build output directory: `/` (repository root)
 
-Cloudflare Pages should deploy automatically when changes are pushed to `main`.
+### Cloudflare Worker
+- Worker source: `worker/index.js`
+- Wrangler config: `worker/wrangler.toml`
+- Worker name: `chess-analyzer-bot`
+- The Worker serves the Telegram webhook and proxies public Chess.com API requests at `/chess/player/...`.
 
-## Notes
+The Pages app calls the Worker proxy; it does not call Chess.com directly from the browser. The proxy supplies the identifying User-Agent required by Chess.com's public API.
 
-The current version is the first functional interface prototype. Stockfish engine evaluation, move classifications, accuracy calculations, and Telegram bot launch configuration are not implemented yet.
+## Privacy and safety
 
-Chess.com public API data is used for public profile, stats, and game archive reads. Do not enter Chess.com passwords or private credentials into this app.
+- Only public Chess.com profile, rating and game archive data is read.
+- No Chess.com password, login cookie, or private credential is requested.
+- Stockfish runs locally in the browser; positions are not uploaded to an analysis server.
+
+## Engine
+
+Stockfish 19 Lite single-threaded is loaded from the official `stockfish@19.0.1` npm package via jsDelivr. The JavaScript and matching WASM file must both remain available. Stockfish.js is GPL-3.0; see the upstream package and license before redistributing modified engine binaries.
+
+## Smoke checks
+
+GitHub Actions checks the deployed Pages site, Worker version, the Chess.com lookup for the configured smoke-test username, and the Stockfish CDN assets after each push to `main`.
