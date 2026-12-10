@@ -33,15 +33,25 @@ jobs:
             throw last || new Error(`Could not reach ${url}`);
           }
 
-          const pages = await get(process.env.PAGES_URL);
-          console.log('PAGES_STATUS', pages.status);
-          if (!pages.ok) throw new Error('Pages deployment is not healthy');
-          const html = await pages.text();
-          if (!html.includes("const CHESS_PROXY='/chess/'")) throw new Error('Pages is still serving an old frontend build');
+          let pages, html;
+          for (let i = 0; i < 36; i++) {
+            pages = await get(process.env.PAGES_URL, 1);
+            html = await pages.text();
+            if (pages.ok && html.includes("const CHESS_PROXY='/chess/'")) break;
+            await sleep(5000);
+          }
+          console.log('PAGES_STATUS', pages?.status);
+          if (!pages?.ok || !html?.includes("const CHESS_PROXY='/chess/'")) throw new Error('Pages deployment has not published the latest frontend yet');
           console.log('PAGES_FRONTEND_PROXY_MARKER_OK');
 
-          const profileResponse = await get(process.env.PAGES_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME));
-          const profileText = await profileResponse.text();
+          let profileResponse, profileText;
+          for (let i = 0; i < 36; i++) {
+            profileResponse = await fetch(process.env.PAGES_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME), { headers: { 'User-Agent': 'ChessAnalyzer-SmokeTest/1.0', 'Accept': 'application/json' } });
+            profileText = await profileResponse.text();
+            const isJson = (profileResponse.headers.get('content-type') || '').includes('application/json');
+            if (isJson) break;
+            await sleep(5000);
+          }
           console.log('CHESS_PROFILE_HTTP', profileResponse.status);
           console.log('CHESS_UPSTREAM_HTTP', profileResponse.headers.get('x-chess-upstream-status'));
           if (!profileResponse.ok) {
