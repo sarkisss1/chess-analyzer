@@ -38,7 +38,7 @@ The bot Worker handles Telegram webhook updates and opens the Pages app. The fro
 
 ## Engine
 
-Stockfish 19 Lite single-threaded is loaded from the official `stockfish@19.0.1` npm package via jsDelivr. The JavaScript and matching WASM file must both remain available. Stockfish.js is GPL-3.0; see the upstream package and license before redistributing modified engine binaries.
+Stockfish 19 Lite single-threaded is loaded from the official `stockfish@19.0.1` npm package via unpkg. The JavaScript and matching WASM file must both remain available. Stockfish.js is GPL-3.0; see the upstream package and license before redistributing modified engine binaries.
 
 ## Smoke checks
 
