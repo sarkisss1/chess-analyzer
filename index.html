@@ -57,10 +57,10 @@ function go(n){moveIndex=Math.max(0,Math.min(moves.length,n));renderBoard();rend
 
 function engineMessage(data){
   const line=String(data||'').trim();
-  if(line==='uciok'){engine.postMessage('isready');return}
+  if(line==='uciok'){engine.postMessage('ucinewgame');engine.postMessage('isready');return}
   if(line==='readyok'){engineReady=true;if(engineBusy)runEnginePosition();return}
   if(line.startsWith('info ')){
-    const cp=line.match(/\\bscore cp (-?\\d+)/),mate=line.match(/\\bscore mate (-?\\d+)/),depth=line.match(/\\bdepth (\\d+)/);
+    const cp=line.match(/\bscore cp (-?\\d+)/),mate=line.match(/\bscore mate (-?\\d+)/),depth=line.match(/\bdepth (\\d+)/);
     if(engineBusy&&(cp||mate)){
       const item=engineResults[engineIndex]||{ply:engineIndex,best:'—'};
       item.score=cp?Number(cp[1])/100:null;item.mate=mate?Number(mate[1]):null;item.depth=depth?Number(depth[1]):engineDepth;
@@ -70,7 +70,7 @@ function engineMessage(data){
   }
   if(line.startsWith('bestmove ')){
     if(!engineBusy)return;
-    const best=line.split(/\\s+/)[1]||'—';
+    const best=line.split(/\s+/)[1]||'—';
     const item=engineResults[engineIndex]||{ply:engineIndex};
     item.best=best;item.fen=positions[engineIndex];engineResults[engineIndex]=item;
     engineIndex++;
@@ -80,7 +80,7 @@ function engineMessage(data){
   }
 }
 function startEngine(){
-  if(engine)return true;
+  if(engine){engineReady=false;engine.postMessage('ucinewgame');engine.postMessage('isready');return true}
   try{
     $('engineState').textContent='Загрузка движка…';
     engine=new Worker('./stockfish-worker.js');
@@ -136,8 +136,6 @@ function analyzeWholeGame(){
   $('engineSummary').textContent='Запускаем Stockfish. При первом запуске движок загрузится из сети.';
   $('engineState').textContent='Запуск…';
   if(!startEngine())return;
-  engine.postMessage('ucinewgame');
-  engine.postMessage('isready');
 }
 $('analyzeBtn').addEventListener('click',analyzeWholeGame);
 $('stopAnalysis').addEventListener('click',()=>{if(engineBusy&&engine){engineCancelled=true;$('engineState').textContent='Останавливаем…';engine.postMessage('stop')}});
