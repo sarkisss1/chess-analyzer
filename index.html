@@ -39,7 +39,7 @@
 import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
 const $=id=>document.getElementById(id);
 let allGames=[],filteredGames=[],currentGame=null,chess=null,positions=[],moves=[],moveIndex=0,filter='all',username='';
-let engine=null,engineReady=false,engineBusy=false,engineCancelled=false,engineIndex=0,engineResults=[],engineDepth=10;
+let engine=null,engineReady=false,engineBusy=false,engineCancelled=false,engineIndex=0,engineResults=[],engineDepth=10,engineStartupTimer=null;
 const glyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
 function notice(msg,error=false){$('notice').textContent=msg;$('notice').className='notice show'+(error?' error':'')}
 function clearNotice(){$('notice').className='notice'}
@@ -117,8 +117,9 @@ function go(n){moveIndex=Math.max(0,Math.min(moves.length,n));renderBoard();rend
 
 function engineMessage(data){
   const line=String(data||'').trim();
-  if(line==='uciok'){engine.postMessage('ucinewgame');engine.postMessage('isready');return}
-  if(line==='readyok'){engineReady=true;if(engineBusy)runEnginePosition();return}
+  if(line.startsWith('error ')){finishEngine(line.slice(6),true);return}
+  if(line==='uciok'){clearTimeout(engineStartupTimer);engine.postMessage('ucinewgame');engine.postMessage('isready');engineStartupTimer=setTimeout(()=>finishEngine('Stockfish загрузился, но не ответил на проверку готовности за 30 секунд. Проверь подключение к unpkg.com.',true),30000);return}
+  if(line==='readyok'){clearTimeout(engineStartupTimer);engineReady=true;if(engineBusy)runEnginePosition();return}
   if(line.startsWith('info ')){
     const cp=line.match(/\bscore cp (-?\d+)/),mate=line.match(/\bscore mate (-?\d+)/),depth=line.match(/\bdepth (\d+)/);
     if(engineBusy&&(cp||mate)){
@@ -145,7 +146,9 @@ function startEngine(){
     $('engineState').textContent='Загрузка движка…';
     engine=new Worker('./stockfish-worker.js');
     engine.onmessage=e=>engineMessage(e.data);
-    engine.onerror=()=>{finishEngine('Не удалось загрузить Stockfish. Проверь подключение к интернету и обнови приложение.',true)};
+    engine.onerror=e=>{clearTimeout(engineStartupTimer);finishEngine('Ошибка загрузки Stockfish: '+(e.message||'ошибка Web Worker')+'. Обнови приложение и проверь подключение.',true)};
+    engine.onmessageerror=()=>finishEngine('Браузер получил некорректный ответ от Stockfish.',true);
+    engineStartupTimer=setTimeout(()=>finishEngine('Stockfish не ответил на запуск за 45 секунд. Возможно, сеть блокирует загрузку движка.',true),45000);
     engine.postMessage('uci');
     return true;
   }catch(e){finishEngine('Браузер не смог запустить Stockfish.',true);return false}
@@ -179,6 +182,7 @@ function renderEngineResults(){
 }
 function finishEngine(message,error=false){
   engineBusy=false;
+  clearTimeout(engineStartupTimer);
   $('engineState').textContent=error?'Ошибка':'Готово';
   $('engineSummary').textContent=message;
   $('stopAnalysis').hidden=true;
