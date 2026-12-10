@@ -13,7 +13,7 @@ export default {
         return new Response(null, { status: 204, headers: chessCorsHeaders() });
       }
       if (request.method !== "GET") return chessJson({ error: "Method not allowed" }, 405);
-      const apiPath = url.pathname.replace(/^\\/chess\\/?/, "");
+      const apiPath = url.pathname.startsWith("/chess/") ? url.pathname.slice(7) : "";
       if (!apiPath.startsWith("player/") || apiPath.includes("..")) {
         return chessJson({ error: "Invalid Chess.com API path" }, 400);
       }
