@@ -80,17 +80,13 @@ async function handleUpdate(update, env) {
   if (text === "/start" || text.startsWith("/start ")) {
     await sendMessage(env, chatId,
       `Привет, ${escapeHtml(firstName)}! ♟️\n\nChess Analyzer — анализ шахматных партий с помощью Stockfish.\n\nОткрой приложение, чтобы найти партии Chess.com и перейти к анализу.`,
-      {
-        inline_keyboard: [[{ text: "♟️ Открыть Chess Analyzer", web_app: { url: APP_URL } }]]
-      }
+      [[{ text: "♟️ Открыть Chess Analyzer", web_app: { url: APP_URL } }]]
     );
     return;
   }
 
   if (text === "/app") {
-    await sendMessage(env, chatId, "Нажми кнопку, чтобы открыть шахматный анализатор.", {
-      inline_keyboard: [[{ text: "Открыть приложение", web_app: { url: APP_URL } }]]
-    });
+    await sendMessage(env, chatId, "Нажми кнопку, чтобы открыть шахматный анализатор.", [[{ text: "Открыть приложение", web_app: { url: APP_URL } }]]);
     return;
   }
 
