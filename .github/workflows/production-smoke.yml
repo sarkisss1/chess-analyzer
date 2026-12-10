@@ -164,6 +164,15 @@ jobs:
             if (!(await page.locator('#moves').textContent()).includes('e4')) throw new Error('PGN import did not render the imported move list');
             if (!(await page.locator('#statsContent .stats-grid').count())) throw new Error('Player statistics dashboard did not render');
             console.log('BROWSER_PGN_IMPORT_PASSED');
+            await page.locator('#analyzeBtn').click();
+            await page.waitForFunction(() => document.querySelector('#engineSummary')?.textContent.includes('Полный анализ партии завершён'), null, { timeout: 90000 });
+            const analyzedRows = await page.locator('#reviewMoves tr').count();
+            console.log('BROWSER_FULL_PGN_ANALYSIS_ROWS', analyzedRows);
+            if (analyzedRows !== 6) throw new Error('Full analysis did not classify every imported PGN move');
+            await page.locator('#reviewMoves tr').first().click();
+            const arrowCount = await page.locator('#boardOverlay line').count();
+            console.log('BROWSER_ANALYSIS_BOARD_ARROWS', arrowCount);
+            if (arrowCount < 1) throw new Error('Best-move arrow did not appear on the analysis board');
             const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
             await mobile.goto(process.env.PAGES_URL || 'https://chess-analyzer-7wb.pages.dev', { waitUntil: 'domcontentloaded', timeout: 90000 });
             const mobileNavVisible = await mobile.locator('.mobile-nav').isVisible();
