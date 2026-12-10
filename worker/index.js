@@ -5,7 +5,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, service: "Chess Analyzer Telegram Bot", status: "online", version: "keyboard-fix-2" });
+      return json({ ok: true, service: "Chess Analyzer Telegram Bot", status: "online", version: "chess-proxy-v3" });
     }
 
     if (url.pathname === "/chess" || url.pathname.startsWith("/chess/")) {
@@ -17,21 +17,28 @@ export default {
       if (!apiPath.startsWith("player/") || apiPath.includes("..")) {
         return chessJson({ error: "Invalid Chess.com API path" }, 400);
       }
-      const upstream = await fetch("https://api.chess.com/pub/" + apiPath, {
-        headers: {
-          "Accept": "application/json",
-          "User-Agent": "ChessAnalyzer/1.0 (https://github.com/sarkisss1/chess-analyzer; contact: sarkisss1)"
-        }
-      });
-      const body = await upstream.text();
-      return new Response(body, {
-        status: upstream.status,
-        headers: {
-          ...chessCorsHeaders(),
-          "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
-          "cache-control": "public, max-age=300"
-        }
-      });
+      try {
+        const upstream = await fetch("https://api.chess.com/pub/" + apiPath, {
+          headers: {
+            "Accept": "application/json",
+            "User-Agent": "ChessAnalyzer/1.0 (https://github.com/sarkisss1/chess-analyzer; contact: sarkisss1)"
+          },
+          cf: { cacheTtl: 60, cacheEverything: false }
+        });
+        const body = await upstream.text();
+        return new Response(body, {
+          status: upstream.status,
+          headers: {
+            ...chessCorsHeaders(),
+            "content-type": upstream.headers.get("content-type") || "application/json; charset=utf-8",
+            "x-chess-upstream-status": String(upstream.status),
+            "cache-control": "no-store"
+          }
+        });
+      } catch (error) {
+        console.error("Chess.com upstream request failed:", error);
+        return chessJson({ error: "Chess.com API is temporarily unreachable", detail: String(error?.message || error) }, 502);
+      }
     }
 
     if (request.method === "GET" && url.pathname === "/setup") {
@@ -160,10 +167,10 @@ function json(data, status = 200) {
 
 function chessCorsHeaders() {
   return {
-    "Access-Control-Allow-Origin": "https://chess-analyzer-7wb.pages.dev",
+    "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Accept, Content-Type",
-    "Vary": "Origin"
+    "Access-Control-Expose-Headers": "X-Chess-Upstream-Status"
   };
 }
 function chessJson(data, status = 200) {
