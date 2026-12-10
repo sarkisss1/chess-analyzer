@@ -173,7 +173,7 @@ function startEngine(){
   if(engine){engineReady=false;engine.postMessage('ucinewgame');engine.postMessage('isready');return true}
   try{
     $('engineState').textContent='Загрузка Stockfish…';
-    engine=new Worker('./stockfish-worker.js');
+    engine=new Worker('/engine/stockfish-19-lite-single.js');
     engine.onmessage=e=>engineMessage(e.data);
     engine.onerror=e=>{clearTimeout(engineStartupTimer);finishEngine('Ошибка загрузки Stockfish: '+(e.message||'ошибка Web Worker'),true)};
     engine.onmessageerror=()=>finishEngine('Браузер получил некорректный ответ от Stockfish.',true);
