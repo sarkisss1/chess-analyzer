@@ -160,7 +160,8 @@ function engineMessage(data){
       runEnginePosition();
       return;
     }
-    const before=task.before,after=reviewCurrent;
+    const before=reviewTasks[reviewTaskIndex-1]?.before,after=reviewCurrent;
+    if(!before){finishEngine('Не удалось сопоставить оценку позиции до хода. Повтори анализ.',true);return}
     const moverWhite=(task.fen.split(' ')[1]||'w')==='w';
     const beforeMover=moverWhite?before.scoreWhite:-before.scoreWhite;
     const afterMover=moverWhite?after.scoreWhite:-after.scoreWhite;
