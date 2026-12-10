@@ -28,7 +28,7 @@
 <div class="shell">
   <header class="top"><div class="brand"><div class="logo">♛</div><div><div class="brand-name">CHESS ANALYZER</div><div class="brand-sub">YOUR PERSONAL CHESS LAB</div></div></div><div class="status">● ENGINE LAB</div></header>
   <section class="hero"><div class="eyebrow">Chess.com · Game review</div><h1>Играй. Анализируй.<br><span style="color:#b38aff">Становись сильнее.</span></h1><p>Найди свои партии на Chess.com, выбери игру и разбери каждый ход. Твой шахматный аналитический центр — в одном месте.</p></section>
-  <section class="search-card"><div class="search-label">ПОИСК ИГРОКА CHESS.COM</div><div class="search-row"><input id="username" autocomplete="off" spellcheck="false" placeholder="Например, hikaru или твой никнейм"><button id="searchBtn" class="primary">Найти игрока&nbsp; ↗</button></div><div class="hint">Публичный профиль и опубликованные партии · без пароля Chess.com</div><div id="notice" class="notice"></div></section>
+  <section class="search-card"><div class="search-label">ПОИСК ИГРОКА CHESS.COM</div><div class="search-row"><input id="username" autocomplete="off" spellcheck="false" value="sark1s67" placeholder="Например, sark1s67"><button id="searchBtn" class="primary">Найти игрока&nbsp; ↗</button></div><div class="hint">Публичный профиль и опубликованные партии · без пароля Chess.com</div><div id="notice" class="notice"></div></section>
   <div class="layout">
     <section class="panel"><div class="panel-head"><div class="panel-title">Партии игрока</div><span id="gameCount" style="font-size:11px;color:var(--muted)">0 партий</span></div><div id="profile" class="profile"><img id="avatar" class="avatar" alt=""><div><div id="playerName" class="player"></div><div id="playerMeta" class="player-meta"></div><div id="ratings" class="rating-row"></div></div></div><div class="filters"><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="blitz">Блиц</button><button class="filter" data-filter="rapid">Рапид</button><button class="filter" data-filter="bullet">Пуля</button><button class="filter" data-filter="daily">Daily</button></div><div id="gameList" class="game-list"><div class="empty"><div class="empty-icon">♟</div>Введи ник Chess.com,<br>чтобы загрузить партии.</div></div></section>
     <section class="panel"><div class="panel-head"><div class="panel-title">Анализ партии</div><span id="selectedLabel" style="font-size:11px;color:var(--muted)">Партия не выбрана</span></div><div id="analysisEmpty" class="analysis-empty"><div><div class="empty-icon">♞</div><h3>Выбери свою партию</h3><p>После выбора здесь появится шахматная доска, история ходов и инструменты для подробного разбора.</p></div></div><div id="gameView" class="game-view"><div class="game-info"><div><h2 id="matchTitle">Партия</h2><small id="matchMeta"></small></div><span id="matchResult" class="result"></span></div><div class="board-wrap"><div id="board" class="board" aria-label="Шахматная доска"></div><div class="board-controls"><button id="firstBtn" class="ctrl" title="В начало">|◀</button><button id="prevBtn" class="ctrl" title="Назад">←</button><span id="moveCount" class="move-count">Начальная позиция</span><button id="nextBtn" class="ctrl" title="Вперёд">→</button><button id="lastBtn" class="ctrl" title="В конец">▶|</button></div><div id="moves" class="moves">Ходы появятся после загрузки партии.</div></div><div class="analysis-bar"><button id="analyzeBtn" class="primary" disabled>✦ Анализировать всю партию</button></div><div id="enginePanel" class="engine-panel" hidden><div class="engine-head"><span>STOCKFISH 19 · LITE</span><span id="engineState" class="engine-state">Ожидание</span></div><div class="engine-progress"><span id="engineProgress"></span></div><div id="engineSummary" class="engine-summary">Движок запускается прямо в браузере.</div><div id="engineResults" class="engine-results"></div><div class="engine-actions"><button id="stopAnalysis" class="ctrl" hidden>Остановить анализ</button></div></div></div></section>
@@ -59,9 +59,18 @@ async function chessApi(pathOrUrl){
     path=parsed.pathname.startsWith('/pub/')?parsed.pathname.slice(5):parsed.pathname;
   }
   path=String(path);while(path.startsWith('/'))path=path.slice(1);
-  const response=await fetch(CHESS_PROXY+path,{headers:{Accept:'application/json'}});
+  const response=await fetch(CHESS_PROXY+path,{headers:{Accept:'application/json'},cache:'no-store'});
   if(!response.ok){
-    const reason=response.status===404?'Данные не найдены (404). Проверь написание ника.':response.status===403?'Chess.com отклонил запрос (403). Попробуй позже.':response.status===429?'Chess.com временно ограничил запросы (429). Подожди минуту.':'Ошибка Chess.com API: HTTP '+response.status+'.';
+    const upstreamStatus=response.headers.get('x-chess-upstream-status');
+    let detail='';
+    try{const body=await response.json();detail=body.message||body.error||''}catch{try{detail=(await response.text()).slice(0,160)}catch{}}
+    let reason;
+    if(response.status===404&&upstreamStatus==='404')reason='Chess.com не нашёл профиль «'+path.split('/')[1]+'». Проверь ник на Chess.com.';
+    else if(response.status===404)reason='API-прокси не найден (404). Проверь публикацию Worker в Cloudflare.';
+    else if(response.status===403)reason='Chess.com отклонил запрос (403).';
+    else if(response.status===429)reason='Chess.com временно ограничил запросы (429). Подожди минуту.';
+    else reason='Ошибка API: HTTP '+response.status+(upstreamStatus?' (Chess.com: '+upstreamStatus+')':'')+'.';
+    if(detail)reason+=' '+detail;
     throw new Error(reason);
   }
   return response.json();
@@ -69,6 +78,7 @@ async function chessApi(pathOrUrl){
 async function searchPlayer(){
   let u=$('username').value.trim().replace(/^@/,'').toLowerCase();
   if(!u){notice('Введи никнейм Chess.com.',true);return}
+  if(!/^[a-z0-9_-]{3,30}$/.test(u)){notice('Проверь ник: используй 3–30 символов — латинские буквы, цифры, дефис или подчёркивание.',true);return}
   username=u;$('searchBtn').disabled=true;$('searchBtn').textContent='Ищем…';clearNotice();
   $('gameList').innerHTML='<div class="empty">Загружаем профиль и партии…</div>';
   $('profile').classList.remove('show');
@@ -84,12 +94,12 @@ async function searchPlayer(){
     $('playerMeta').textContent=(p.title?p.title+' · ':'')+'Chess.com'+(p.country?' · страна указана в профиле':'');
     let rs=[['Blitz',st.chess_blitz?.last?.rating],['Rapid',st.chess_rapid?.last?.rating],['Bullet',st.chess_bullet?.last?.rating]];
     $('ratings').innerHTML=rs.filter(x=>x[1]).map(x=>'<span class="rating">'+x[0]+' <b>'+x[1]+'</b></span>').join('');
-    let archives=(a.archives||[]).slice(-3).reverse();allGames=[];
+    let archives=(a.archives||[]).slice(-6).reverse();allGames=[];
     for(const archiveUrl of archives){
       try{const d=await chessApi(archiveUrl);allGames.push(...(d.games||[]))}
       catch(e){console.warn('Chess.com archive skipped:',archiveUrl,e.message)}
     }
-    allGames.sort((x,y)=>y.end_time-x.end_time);allGames=allGames.slice(0,60);
+    allGames.sort((x,y)=>y.end_time-x.end_time);allGames=allGames.slice(0,100);
     currentGame=null;$('analysisEmpty').style.display='grid';$('gameView').classList.remove('show');
     filter='all';document.querySelectorAll('.filter').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));
     applyFilter();
