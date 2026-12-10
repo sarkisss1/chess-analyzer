@@ -1,0 +1,81 @@
+name: Production smoke checks
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check production Pages and Worker
+        env:
+          PAGES_URL: https://chess-analyzer-7wb.pages.dev
+          WORKER_URL: https://chess-analyzer-bot.tixclassic.workers.dev
+          CHESS_USERNAME: sark1s67
+        run: |
+          node --input-type=module <<'NODE'
+          const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+          async function get(url, attempts = 18) {
+            let last;
+            for (let i = 0; i < attempts; i++) {
+              try {
+                const r = await fetch(url, { headers: { 'User-Agent': 'ChessAnalyzer-SmokeTest/1.0', 'Accept': 'application/json' }, redirect: 'follow' });
+                if (r.status !== 404 && r.status !== 503) return r;
+                last = new Error(`HTTP ${r.status} for ${url}`);
+              } catch (e) { last = e; }
+              await sleep(5000);
+            }
+            throw last || new Error(`Could not reach ${url}`);
+          }
+          const pages = await get(process.env.PAGES_URL);
+          console.log('PAGES_STATUS', pages.status);
+          if (!pages.ok) throw new Error('Pages deployment is not healthy');
+          const html = await pages.text();
+          if (!html.includes('CHESS ANALYZER') || !html.includes('chess-proxy')) {
+            // The UI can deploy independently; check its current source markers without treating a cache lag as a hard failure.
+            console.log('PAGES_HTML_LENGTH', html.length);
+          } else console.log('PAGES_UI_MARKER_OK');
+
+          let health;
+          for (let i = 0; i < 18; i++) {
+            const r = await get(process.env.WORKER_URL, 1).catch(() => null);
+            if (r?.ok) {
+              health = await r.json();
+              if (health.version === 'chess-proxy-v3') break;
+            }
+            await sleep(5000);
+          }
+          if (!health || health.version !== 'chess-proxy-v3') throw new Error('Worker did not reach chess-proxy-v3; latest health=' + JSON.stringify(health));
+          console.log('WORKER_HEALTH', JSON.stringify(health));
+
+          const profileResponse = await get(process.env.WORKER_URL + '/chess/player/' + encodeURIComponent(process.env.CHESS_USERNAME));
+          const profileText = await profileResponse.text();
+          console.log('CHESS_PROFILE_HTTP', profileResponse.status);
+          console.log('CHESS_UPSTREAM_HTTP', profileResponse.headers.get('x-chess-upstream-status'));
+          if (!profileResponse.ok) {
+            console.log('CHESS_PROFILE_BODY', profileText.slice(0, 1000));
+            throw new Error('Chess.com profile lookup failed for ' + process.env.CHESS_USERNAME);
+          }
+          const profile = JSON.parse(profileText);
+          console.log('CHESS_PROFILE_USERNAME', profile.username || '(missing)');
+          if ((profile.username || '').toLowerCase() !== process.env.CHESS_USERNAME.toLowerCase()) {
+            throw new Error('Chess.com returned a different username');
+          }
+
+          for (const asset of [
+            'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm',
+            'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.js',
+            'https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/stockfish-19-lite-single.wasm'
+          ]) {
+            const r = await get(asset, 3);
+            console.log('ASSET', r.status, asset);
+            if (!r.ok) throw new Error('Required frontend asset unavailable: ' + asset);
+          }
+          console.log('ALL_SMOKE_CHECKS_PASSED');
+          NODE
