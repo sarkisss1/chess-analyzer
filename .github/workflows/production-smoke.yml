@@ -74,7 +74,8 @@ jobs:
           console.log('CHESS_ARCHIVES_COUNT', (archives.archives || []).length);
           if (!Array.isArray(archives.archives)) throw new Error('Chess.com archives response has no archives array');
           if (archives.archives.length) {
-            const latestArchive = await get(archives.archives.at(-1));
+            const archivePath = new URL(archives.archives.at(-1)).pathname.replace(/^\/pub\//, '');
+            const latestArchive = await get(process.env.PAGES_URL + '/chess/' + archivePath);
             if (!latestArchive.ok) throw new Error('Latest Chess.com monthly archive failed');
             const archiveData = await latestArchive.json();
             console.log('CHESS_LATEST_ARCHIVE_GAMES', (archiveData.games || []).length);
