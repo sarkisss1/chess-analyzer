@@ -1,18 +1,17 @@
-// Stockfish 19 Lite, single-threaded WebAssembly engine.
-// The worker is same-origin; the matching WASM is loaded from the same pinned CDN release.
-const STOCKFISH_BASE = "https://unpkg.com/stockfish@19.0.1/bin/";
+// Stockfish 19 Lite single-threaded engine. Runs locally in the user's browser.
+const ENGINE_BASE = "https://unpkg.com/stockfish@19.0.1/bin/";
+
+self.postMessage("chess-analyzer-loader:starting");
 self.Module = {
-  locateFile(file) {
-    return new URL(file, STOCKFISH_BASE).href;
-  },
-  onAbort(reason) {
-    self.postMessage("error Stockfish initialization failed: " + String(reason));
+  locateFile(path) {
+    return ENGINE_BASE + path;
   }
 };
-self.addEventListener("error", (event) => {
-  self.postMessage("error " + (event.message || "Stockfish worker error"));
-});
-self.addEventListener("unhandledrejection", (event) => {
-  self.postMessage("error " + String(event.reason || "Stockfish initialization rejected"));
-});
-importScripts(STOCKFISH_BASE + "stockfish-19-lite-single.js");
+
+try {
+  importScripts(ENGINE_BASE + "stockfish-19-lite-single.js");
+  self.postMessage("chess-analyzer-loader:loaded");
+} catch (error) {
+  self.postMessage("chess-analyzer-loader:error:" + String(error?.message || error));
+  throw error;
+}
