@@ -128,8 +128,11 @@ jobs:
             console.log('BROWSER_GAME_COUNT', countText);
             if (!/[1-9]/.test(countText || '')) throw new Error('No Chess.com games were loaded for sark1s67');
             const workerSource = await page.evaluate(async () => await (await fetch('./stockfish-worker.js')).text());
-            console.log('DEPLOYED_WORKER_USES_UNPKG', workerSource.includes('unpkg.com/stockfish@19.0.1'));
-            if (!workerSource.includes('unpkg.com/stockfish@19.0.1')) throw new Error('Production still serves an old Stockfish worker');
+            console.log('DEPLOYED_WORKER_USES_SAME_ORIGIN_ENGINE', workerSource.includes('new URL(\"/engine/\", self.location.origin)'));
+            if (!workerSource.includes('new URL(\"/engine/\", self.location.origin)')) throw new Error('Production still serves an old Stockfish worker');
+            const wasmResponse = await fetch('/engine/stockfish-19-lite-single.wasm');
+            console.log('ENGINE_WASM_MIME', wasmResponse.headers.get('content-type'));
+            if (!wasmResponse.ok || !(wasmResponse.headers.get('content-type') || '').includes('application/wasm')) throw new Error('Stockfish WASM is not served with application/wasm MIME type');
 
             const engineProbe = await page.evaluate(async () => new Promise(resolve => {
               const worker = new Worker('./stockfish-worker.js');
