@@ -1,0 +1,100 @@
+const APP_URL = "https://7f2e0d69.chess-analyzer-7wb.pages.dev";
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === "GET" && url.pathname === "/") {
+      return json({ ok: true, service: "Chess Analyzer Telegram Bot", status: "online" });
+    }
+
+    if (request.method === "GET" && url.pathname === "/setup") {
+      if (!env.BOT_TOKEN || !env.SETUP_SECRET || url.searchParams.get("key") !== env.SETUP_SECRET) {
+        return json({ ok: false, error: "Unauthorized or missing secrets" }, 401);
+      }
+      const webhookUrl = url.origin + "/telegram";
+      const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/setWebhook`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          url: webhookUrl,
+          secret_token: env.WEBHOOK_SECRET || env.SETUP_SECRET,
+          allowed_updates: ["message", "callback_query"]
+        })
+      });
+      const result = await response.json();
+      return json({ ok: response.ok && result.ok, telegram: result });
+    }
+
+    if (request.method === "POST" && url.pathname === "/telegram") {
+      const expected = env.WEBHOOK_SECRET || env.SETUP_SECRET;
+      if (expected && request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== expected) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const update = await request.json();
+      await handleUpdate(update, env);
+      return new Response("OK");
+    }
+
+    return new Response("Not found", { status: 404 });
+  }
+};
+
+async function handleUpdate(update, env) {
+  const message = update.message;
+  if (!message?.chat?.id) return;
+
+  const chatId = message.chat.id;
+  const text = (message.text || "").trim();
+  const firstName = message.from?.first_name || "друг";
+
+  if (text === "/start" || text.startsWith("/start ")) {
+    await sendMessage(env, chatId,
+      `Привет, ${escapeHtml(firstName)}! ♟️\n\nChess Analyzer — анализ шахматных партий с помощью Stockfish.\n\nОткрой приложение, чтобы найти партии Chess.com и перейти к анализу.`,
+      {
+        inline_keyboard: [[{ text: "♟️ Открыть Chess Analyzer", web_app: { url: APP_URL } }]]
+      }
+    );
+    return;
+  }
+
+  if (text === "/app") {
+    await sendMessage(env, chatId, "Нажми кнопку, чтобы открыть шахматный анализатор.", {
+      inline_keyboard: [[{ text: "Открыть приложение", web_app: { url: APP_URL } }]]
+    });
+    return;
+  }
+
+  if (text === "/help") {
+    await sendMessage(env, chatId, "Команды:\n/start — запуск бота\n/app — открыть приложение\n/help — помощь");
+    return;
+  }
+
+  await sendMessage(env, chatId, "Чтобы открыть анализатор, используй /app или кнопку ниже.", {
+    inline_keyboard: [[{ text: "♟️ Открыть Chess Analyzer", web_app: { url: APP_URL } }]]
+  });
+}
+
+async function sendMessage(env, chatId, text, inlineKeyboard) {
+  const body = { chat_id: chatId, text, parse_mode: "HTML" };
+  if (inlineKeyboard) body.reply_markup = { inline_keyboard: inlineKeyboard };
+  const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!response.ok) console.error("Telegram sendMessage failed:", await response.text());
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"]/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"
+  })[char]);
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" }
+  });
+}
