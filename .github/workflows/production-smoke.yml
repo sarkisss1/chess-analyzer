@@ -164,6 +164,14 @@ jobs:
             if (!(await page.locator('#moves').textContent()).includes('e4')) throw new Error('PGN import did not render the imported move list');
             if (!(await page.locator('#statsContent .stats-grid').count())) throw new Error('Player statistics dashboard did not render');
             console.log('BROWSER_PGN_IMPORT_PASSED');
+            await page.locator('#liveToggle').click();
+            await page.waitForFunction(() => document.querySelectorAll('#liveLines .live-line').length > 0, null, { timeout: 60000 });
+            const liveCount = await page.locator('#liveLines .live-line').count();
+            console.log('BROWSER_LIVE_STOCKFISH_LINES', liveCount);
+            if (liveCount < 1) throw new Error('Live Stockfish did not return a best line');
+            if (!(await page.locator('#board .sq').count() === 64)) throw new Error('Chess board must render 64 squares');
+            console.log('BROWSER_BOARD_SQUARES', await page.locator('#board .sq').count());
+            await page.locator('#liveToggle').click();
             await page.locator('#analyzeBtn').click();
             await page.waitForFunction(() => document.querySelector('#engineSummary')?.textContent.includes('Полный анализ партии завершён'), null, { timeout: 90000 });
             const analyzedRows = await page.locator('#reviewMoves tr').count();
